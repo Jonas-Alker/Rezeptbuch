@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#D97C5D"/>
+      <stop offset="100%" stop-color="#B3543A"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDF9"/>
+      <stop offset="100%" stop-color="#F3EAE0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <!-- Open Cookbook -->
+  <path d="M108 158c0-18 14-32 32-32h94c12 0 22 10 22 22v226c0-14-12-26-26-26h-90c-18 0-32-14-32-32V158z" fill="url(#page)"/>
+  <path d="M404 158c0-18-14-32-32-32h-94c-12 0-22 10-22 22v226c0-14 12-26 26-26h90c18 0 32-14 32-32V158z" fill="url(#page)"/>
+  <!-- Spine shadow -->
+  <rect x="252" y="142" width="8" height="232" rx="4" fill="#D8C8B8" opacity="0.7"/>
+  <!-- Bookmark ribbon -->
+  <path d="M312 126h34v102l-17-14-17 14V126z" fill="#5E7C60"/>
+  <!-- Minimalist leaf / herb emblem on left page -->
+  <path d="M150 224c0-28 24-52 52-52 0 28-24 52-52 52z" fill="#5E7C60"/>
+  <path d="M150 224l36-36" stroke="#FFFDF9" stroke-width="4" stroke-linecap="round"/>
+  <!-- Recipe lines -->
+  <rect x="142" y="256" width="82" height="12" rx="6" fill="#C86D51" opacity="0.8"/>
+  <rect x="142" y="284" width="66" height="10" rx="5" fill="#9A8577" opacity="0.5"/>
+  <rect x="142" y="308" width="74" height="10" rx="5" fill="#9A8577" opacity="0.4"/>
+  <!-- Right page lines -->
+  <rect x="288" y="256" width="82" height="10" rx="5" fill="#9A8577" opacity="0.5"/>
+  <rect x="288" y="280" width="70" height="10" rx="5" fill="#9A8577" opacity="0.45"/>
+  <rect x="288" y="304" width="76" height="10" rx="5" fill="#9A8577" opacity="0.4"/>
+</svg>

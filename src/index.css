@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --bg: #FAF6F0;
+    --surface: #FFFFFF;
+    --surface-soft: #F3ECE3;
+    --border: #E8DDD1;
+    --text: #2C221C;
+    --text-muted: #75645A;
+    --accent: #C86D51;
+    --accent-hover: #B35A3F;
+    --sage: #5E7C60;
+    --amber: #C98A32;
+  }
+
+  .dark {
+    --bg: #191614;
+    --surface: #231F1C;
+    --surface-soft: #2D2723;
+    --border: #38312C;
+    --text: #F6EFE8;
+    --text-muted: #A99B90;
+    --accent: #E08669;
+    --accent-hover: #EA987E;
+    --sage: #7FA381;
+    --amber: #DFA34D;
+  }
+
+  html {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-serif-display {
+    font-family: 'Fraunces', Georgia, serif;
+  }
+}
+
+/* Hide scrollbars cleanly on horizontal pill bars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}

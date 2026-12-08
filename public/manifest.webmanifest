@@ -1,0 +1,30 @@
+{
+  "name": "Saskias Rezeptbuch",
+  "short_name": "Rezeptbuch",
+  "description": "Unsere liebsten Rezepte zum Kochen, Backen und Genießen — mit Portionen-Rechner und Kochmodus.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF6F0",
+  "theme_color": "#C86D51",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
