@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Flame,
   Gauge,
+  Heart,
   Minus,
   Pencil,
   Plus,
@@ -34,6 +35,8 @@ import { CookModeModal } from './CookModeModal';
 interface RecipeDetailViewProps {
   recipe: RecipeDetail;
   isAdmin: boolean;
+  isFavorite: boolean;
+  onToggleFavorite: () => void;
   onBack: () => void;
   onEdit: () => void;
   onDelete: () => Promise<void>;
@@ -42,6 +45,8 @@ interface RecipeDetailViewProps {
 export function RecipeDetailView({
   recipe,
   isAdmin,
+  isFavorite,
+  onToggleFavorite,
   onBack,
   onEdit,
   onDelete,
@@ -165,6 +170,20 @@ export function RecipeDetailView({
         </button>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleFavorite}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition ${
+              isFavorite
+                ? 'border-[#C85A5A]/50 bg-[#C85A5A]/12 text-[#C85A5A]'
+                : 'border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-soft)]'
+            }`}
+            title={isFavorite ? 'Aus Favoriten entfernen' : 'Als Favorit merken'}
+          >
+            <Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} />
+            <span className="hidden sm:inline">{isFavorite ? 'Gemerkt' : 'Merken'}</span>
+          </button>
+
           <button
             type="button"
             onClick={handleShare}
