@@ -152,7 +152,7 @@ export function RecipeDetailView({
   let runningStepIdx = 0;
 
   return (
-    <article className="mx-auto max-w-4xl px-4 pb-28 pt-4 sm:px-6 sm:pt-6">
+    <article className="mx-auto max-w-4xl px-4 pb-8 pt-4 sm:px-6 sm:pt-6">
       {/* Top Action Row */}
       <div className="mb-4 flex items-center justify-between gap-2">
         <button

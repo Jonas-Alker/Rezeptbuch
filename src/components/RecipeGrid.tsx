@@ -306,7 +306,7 @@ export function RecipeGrid({
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-28 sm:px-6">
+    <div className="mx-auto max-w-7xl px-4 pb-8 sm:px-6">
       {/* Editorial Hero Banner */}
       <section className="relative mt-4 overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
         <div className="relative h-48 sm:h-60 w-full overflow-hidden bg-[#3B2E26]">
