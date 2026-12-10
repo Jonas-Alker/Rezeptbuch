@@ -309,36 +309,57 @@ export function PhotoInboxModal({
               </div>
             )}
 
-            {/* Add Photos Button */}
+            {/* Add Photos Buttons: Direct Camera + Gallery Picker */}
             {stagedPhotos.length < 5 && (
-              <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface)] py-5 px-4 text-center text-xs text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition">
+              <div className="space-y-2">
                 {compressing ? (
-                  <>
+                  <div className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface)] py-5 px-4 text-center text-xs text-[var(--text-muted)]">
                     <Loader2 className="h-5 w-5 animate-spin text-[var(--accent)]" />
                     <span>Optimiere Fotos für scharfe Texterkennung...</span>
-                  </>
+                  </div>
                 ) : (
-                  <>
-                    <ImagePlus className="h-5 w-5" />
-                    <span className="font-semibold text-[var(--text)]">
-                      {stagedPhotos.length === 0
-                        ? 'Rezeptfotos auswählen oder fotografieren'
-                        : '+ Weitere Seite / Gerichtfoto hinzufügen'}
-                    </span>
-                    <span className="text-[11px]">
-                      Mehrere Seiten direkt auswählbar · Optional mit Stern als Titelbild markieren
-                    </span>
-                  </>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-[var(--accent)]/45 bg-[var(--accent)]/6 py-4 px-3 text-center text-xs hover:border-[var(--accent)] hover:bg-[var(--accent)]/12 transition">
+                      <Camera className="h-5 w-5 text-[var(--accent)]" />
+                      <span className="font-semibold text-[var(--text)]">
+                        {stagedPhotos.length === 0 ? 'Foto aufnehmen' : '+ Weiteres Foto'}
+                      </span>
+                      <span className="text-[11px] text-[var(--text-muted)]">
+                        Direkt mit Kamera
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        disabled={compressing}
+                        onChange={handleFilesSelected}
+                        className="hidden"
+                      />
+                    </label>
+
+                    <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface)] py-4 px-3 text-center text-xs hover:border-[var(--accent)] transition">
+                      <ImagePlus className="h-5 w-5 text-[var(--text-muted)]" />
+                      <span className="font-semibold text-[var(--text)]">
+                        Aus Galerie
+                      </span>
+                      <span className="text-[11px] text-[var(--text-muted)]">
+                        Mehrere wählbar
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        disabled={compressing}
+                        onChange={handleFilesSelected}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
                 )}
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  disabled={compressing}
-                  onChange={handleFilesSelected}
-                  className="hidden"
-                />
-              </label>
+                <p className="text-center text-[11px] text-[var(--text-muted)]">
+                  Tipp: Mit ★ Cover markierst du ein Gerichtfoto als späteres Titelbild.
+                </p>
+              </div>
             )}
 
             {/* Optional Instruction / Which Recipe Field */}
