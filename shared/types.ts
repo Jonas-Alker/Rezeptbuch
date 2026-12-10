@@ -79,6 +79,27 @@ export interface AuthState {
   isAdmin: boolean;
   cookbookTitle: string;
   heroImageId: string | null;
+  pendingInboxCount: number;
+}
+
+export type PhotoInboxStatus = 'pending' | 'processing' | 'done' | 'error';
+
+export interface PhotoInboxItem {
+  id: string;
+  status: PhotoInboxStatus;
+  instruction: string;
+  imageIds: string[];
+  coverImageId: string | null;
+  createdRecipeId: string | null;
+  resultNote: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CreatePhotoInboxPayload {
+  images: string[];
+  coverIndex?: number | null;
+  instruction?: string;
 }
 
 export interface ImportedRecipeDraft {

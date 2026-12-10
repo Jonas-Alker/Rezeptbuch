@@ -1,6 +1,8 @@
 import type {
   AuthState,
+  CreatePhotoInboxPayload,
   ImportedRecipeDraft,
+  PhotoInboxItem,
   RecipeDetail,
   RecipePayload,
   RecipeSummary,
@@ -99,6 +101,41 @@ export async function importRecipeUrlApi(url: string): Promise<ImportedRecipeDra
   return res.draft;
 }
 
+export async function fetchPhotoInbox(): Promise<PhotoInboxItem[]> {
+  const res = await apiFetch<{ items: PhotoInboxItem[] }>('/api/inbox');
+  return res.items;
+}
+
+export async function createPhotoInboxApi(
+  payload: CreatePhotoInboxPayload
+): Promise<PhotoInboxItem> {
+  const res = await apiFetch<{ item: PhotoInboxItem }>('/api/inbox', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return res.item;
+}
+
+export async function updatePhotoInboxInstructionApi(
+  id: string,
+  instruction: string
+): Promise<PhotoInboxItem> {
+  const res = await apiFetch<{ item: PhotoInboxItem }>(
+    `/api/inbox/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ instruction }),
+    }
+  );
+  return res.item;
+}
+
+export function deletePhotoInboxApi(id: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/inbox/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
 export function imageUrl(id: string | null | undefined): string | null {
   if (!id) return null;
   return `/api/images/${encodeURIComponent(id)}`;
@@ -134,11 +171,12 @@ async function compressBlobToDataUrl(
       dataUrl = canvas.toDataURL('image/jpeg', quality);
     }
 
-    // If still too large (> 480 KB base64), step down quality once more
-    if (dataUrl.length > 640_000) {
-      dataUrl = canvas.toDataURL('image/webp', 0.62);
+    // Keep payload comfortably within D1 row limit (larger budget for high-res OCR photos)
+    const maxDataUrlLen = maxWidth >= 1500 ? 960_000 : 640_000;
+    if (dataUrl.length > maxDataUrlLen) {
+      dataUrl = canvas.toDataURL('image/webp', 0.66);
       if (!dataUrl.startsWith('data:image/webp')) {
-        dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+        dataUrl = canvas.toDataURL('image/jpeg', 0.68);
       }
     }
 

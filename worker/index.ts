@@ -1,6 +1,6 @@
 import { Hono } from 'hono/tiny';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import type { AuthState, RecipePayload } from '../shared/types';
+import type { AuthState, CreatePhotoInboxPayload, RecipePayload } from '../shared/types';
 import {
   createAdminSessionToken,
   hashPin,
@@ -9,15 +9,20 @@ import {
   verifyPin,
 } from './auth';
 import {
+  countPendingPhotoInbox,
+  createPhotoInboxItem,
   createRecipe,
+  deletePhotoInboxItem,
   deleteRecipe,
   ensureDatabaseReady,
   getImageRecord,
   getOrCreateSessionSecret,
   getRecipeById,
   getSetting,
+  listPhotoInbox,
   listRecipes,
   setSetting,
+  updatePhotoInboxInstruction,
   updateRecipe,
 } from './db';
 import { assertSafeExternalUrl, importRecipeFromUrl } from './urlImport';
@@ -57,12 +62,14 @@ app.get('/api/auth/state', async (c) => {
   const isAdmin = await isAuthenticatedAdmin(c);
   const cookbookTitle = (await getSetting(c.env.DB, 'cookbook_title')) || 'Saskias Rezeptbuch';
   const heroImageId = await getSetting(c.env.DB, 'hero_image_id');
+  const pendingInboxCount = isAdmin ? await countPendingPhotoInbox(c.env.DB) : 0;
 
   const state: AuthState = {
     pinConfigured,
     isAdmin,
     cookbookTitle,
     heroImageId,
+    pendingInboxCount,
   };
   return c.json(state);
 });
@@ -211,6 +218,49 @@ app.delete('/api/recipes/:id', async (c) => {
   }
   const deleted = await deleteRecipe(c.env.DB, c.req.param('id'));
   if (!deleted) return c.json({ error: 'Rezept nicht gefunden.' }, 404);
+  return c.json({ ok: true });
+});
+
+app.get('/api/inbox', async (c) => {
+  if (!(await isAuthenticatedAdmin(c))) {
+    return c.json({ error: 'Bitte zuerst mit der Bearbeitungs-PIN anmelden.' }, 401);
+  }
+  const items = await listPhotoInbox(c.env.DB);
+  return c.json({ items });
+});
+
+app.post('/api/inbox', async (c) => {
+  if (!(await isAuthenticatedAdmin(c))) {
+    return c.json({ error: 'Bitte zuerst mit der Bearbeitungs-PIN anmelden.' }, 401);
+  }
+  try {
+    const payload = (await c.req.json()) as CreatePhotoInboxPayload;
+    const item = await createPhotoInboxItem(c.env.DB, payload);
+    return c.json({ item }, 201);
+  } catch (err) {
+    return c.json(
+      { error: err instanceof Error ? err.message : 'Foto-Upload fehlgeschlagen.' },
+      400
+    );
+  }
+});
+
+app.patch('/api/inbox/:id', async (c) => {
+  if (!(await isAuthenticatedAdmin(c))) {
+    return c.json({ error: 'Bitte zuerst mit der Bearbeitungs-PIN anmelden.' }, 401);
+  }
+  const body = (await c.req.json().catch(() => ({}))) as { instruction?: string };
+  const item = await updatePhotoInboxInstruction(c.env.DB, c.req.param('id'), String(body.instruction || ''));
+  if (!item) return c.json({ error: 'Eintrag nicht gefunden.' }, 404);
+  return c.json({ item });
+});
+
+app.delete('/api/inbox/:id', async (c) => {
+  if (!(await isAuthenticatedAdmin(c))) {
+    return c.json({ error: 'Bitte zuerst mit der Bearbeitungs-PIN anmelden.' }, 401);
+  }
+  const deleted = await deletePhotoInboxItem(c.env.DB, c.req.param('id'));
+  if (!deleted) return c.json({ error: 'Eintrag nicht gefunden.' }, 404);
   return c.json({ ok: true });
 });
 

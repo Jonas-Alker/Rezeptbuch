@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  Camera,
   ImagePlus,
   Link2,
   Loader2,
@@ -27,6 +28,7 @@ import {
 interface RecipeEditorModalProps {
   initialRecipe?: RecipeDetail | null;
   onClose: () => void;
+  onOpenPhotoInbox?: () => void;
   onSave: (payload: RecipePayload) => Promise<void>;
 }
 
@@ -60,6 +62,7 @@ function groupsToSections(groups: EditableGroup[]): RecipeSection[] {
 export function RecipeEditorModal({
   initialRecipe,
   onClose,
+  onOpenPhotoInbox,
   onSave,
 }: RecipeEditorModalProps) {
   const isEditing = Boolean(initialRecipe);
@@ -254,9 +257,35 @@ export function RecipeEditorModal({
 
         {/* Scrollable Form */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-5 sm:px-6 space-y-6">
-          {/* URL Importer Box */}
+          {/* URL Importer + Photo Inbox shortcut */}
           {!isEditing && (
-            <div className="rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent)]/8 p-4">
+            <div className="space-y-2.5">
+              {onOpenPhotoInbox && (
+                <button
+                  type="button"
+                  onClick={onOpenPhotoInbox}
+                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] hover:border-[var(--accent)] px-4 py-3 text-left transition"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)]/15 text-[var(--accent)]">
+                      <Camera className="h-4.5 w-4.5" />
+                    </span>
+                    <div>
+                      <div className="text-sm font-semibold text-[var(--text)]">
+                        Rezept aus Buch oder Zettel fotografieren?
+                      </div>
+                      <div className="text-xs text-[var(--text-muted)]">
+                        Im Foto-Posteingang ablegen – Antigravity extrahiert es automatisch.
+                      </div>
+                    </div>
+                  </div>
+                  <span className="rounded-xl bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent)] shrink-0">
+                    Foto-Inbox
+                  </span>
+                </button>
+              )}
+
+              <div className="rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent)]/8 p-4">
               <div className="flex items-center gap-2 text-sm font-semibold text-[var(--accent)] mb-2">
                 <Sparkles className="h-4 w-4" />
                 Rezept per Link importieren (z. B. oetker.de, chefkoch.de, Foodblogs)
@@ -287,6 +316,7 @@ export function RecipeEditorModal({
                   {importMsg}
                 </p>
               )}
+            </div>
             </div>
           )}
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
+  Camera,
   Dices,
   Heart,
   Loader2,
@@ -30,6 +31,7 @@ import { useFavorites } from './lib/favorites';
 import { useTheme } from './lib/theme';
 import { AuthModal } from './components/AuthModal';
 import { InstallAppModal } from './components/InstallAppModal';
+import { PhotoInboxModal } from './components/PhotoInboxModal';
 import { RecipeDetailView } from './components/RecipeDetailView';
 import { RecipeEditorModal } from './components/RecipeEditorModal';
 import { RecipeGrid, type CategoryFilter } from './components/RecipeGrid';
@@ -54,6 +56,7 @@ export default function App() {
     isAdmin: false,
     cookbookTitle: 'Saskias Rezeptbuch',
     heroImageId: 'hero-cover',
+    pendingInboxCount: 0,
   });
   const [recipes, setRecipes] = useState<RecipeSummary[]>([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -65,6 +68,7 @@ export default function App() {
 
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('all');
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [photoInboxOpen, setPhotoInboxOpen] = useState(false);
   const [surpriseModalOpen, setSurpriseModalOpen] = useState(false);
   const [editorMode, setEditorMode] = useState<'create' | 'edit' | null>(null);
   const [installModalOpen, setInstallModalOpen] = useState(false);
@@ -242,6 +246,23 @@ export default function App() {
                 {auth.isAdmin ? 'Entsperrt' : 'Bearbeiten'}
               </span>
             </button>
+
+            {auth.isAdmin && (
+              <button
+                type="button"
+                onClick={() => setPhotoInboxOpen(true)}
+                className="relative inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 sm:px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition"
+                title="Foto-Posteingang (Kochbuchseiten ablegen)"
+              >
+                <Camera className="h-4 w-4 text-[var(--accent)]" />
+                <span className="hidden sm:inline">Foto-Inbox</span>
+                {auth.pendingInboxCount > 0 && (
+                  <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-bold text-white">
+                    {auth.pendingInboxCount}
+                  </span>
+                )}
+              </button>
+            )}
 
             {auth.isAdmin && (
               <button
@@ -432,10 +453,26 @@ export default function App() {
         />
       )}
 
+      {photoInboxOpen && (
+        <PhotoInboxModal
+          onClose={() => setPhotoInboxOpen(false)}
+          onOpenRecipe={navigateToRecipe}
+          onInboxChanged={refreshAuth}
+        />
+      )}
+
       {editorMode && (
         <RecipeEditorModal
           initialRecipe={editorMode === 'edit' ? selectedRecipe : null}
           onClose={() => setEditorMode(null)}
+          onOpenPhotoInbox={
+            editorMode === 'create'
+              ? () => {
+                  setEditorMode(null);
+                  setPhotoInboxOpen(true);
+                }
+              : undefined
+          }
           onSave={handleSaveRecipe}
         />
       )}

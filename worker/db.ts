@@ -1,4 +1,7 @@
 import type {
+  CreatePhotoInboxPayload,
+  PhotoInboxItem,
+  PhotoInboxStatus,
   RecipeDetail,
   RecipePayload,
   RecipeSection,
@@ -7,7 +10,7 @@ import type {
 import { generateRandomHex } from './auth';
 
 const SAFE_DATA_IMAGE_RE = /^data:(image\/(?:webp|jpeg|png));base64,([A-Za-z0-9+/=]+)$/;
-const MAX_IMAGE_BASE64_LEN = 800_000; // ~600 KB binary cap
+const MAX_IMAGE_BASE64_LEN = 1_050_000; // ~780 KB binary cap (crisp OCR pages under D1 1MB param limit)
 
 let schemaInitialized = false;
 
@@ -55,9 +58,23 @@ export async function ensureDatabaseReady(db: D1Database): Promise<void> {
         updated_at INTEGER NOT NULL
       )
     `),
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS photo_inbox (
+        id TEXT PRIMARY KEY,
+        status TEXT NOT NULL DEFAULT 'pending',
+        instruction TEXT NOT NULL DEFAULT '',
+        image_ids_json TEXT NOT NULL DEFAULT '[]',
+        cover_image_id TEXT,
+        created_recipe_id TEXT,
+        result_note TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    `),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_recipes_updated_at ON recipes(updated_at DESC)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_recipes_method ON recipes(method)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_recipes_difficulty ON recipes(difficulty)`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_photo_inbox_status_created ON photo_inbox(status, created_at DESC)`),
   ]);
   schemaInitialized = true;
 }
@@ -242,13 +259,21 @@ export async function getImageRecord(
 
 async function deleteImageIfOrphaned(db: D1Database, imageId: string | null): Promise<void> {
   if (!imageId || imageId === 'hero-cover') return;
-  const stillUsed = await db
+  const usedInRecipes = await db
     .prepare(
       `SELECT 1 AS used FROM recipes WHERE cover_image_id = ? OR nutrition_image_id = ? LIMIT 1`
     )
     .bind(imageId, imageId)
     .first();
-  if (!stillUsed) {
+  if (usedInRecipes) return;
+
+  const usedInInbox = await db
+    .prepare(
+      `SELECT 1 AS used FROM photo_inbox WHERE cover_image_id = ? OR image_ids_json LIKE ? LIMIT 1`
+    )
+    .bind(imageId, `%${imageId}%`)
+    .first();
+  if (!usedInInbox) {
     await db.prepare('DELETE FROM images WHERE id = ?').bind(imageId).run();
   }
 }
@@ -413,5 +438,141 @@ export async function deleteRecipe(db: D1Database, id: string): Promise<boolean>
   await db.prepare('DELETE FROM recipes WHERE id = ?').bind(id).run();
   await deleteImageIfOrphaned(db, existing.coverImageId);
   await deleteImageIfOrphaned(db, existing.nutritionImageId);
+  return true;
+}
+
+interface PhotoInboxRow {
+  id: string;
+  status: string;
+  instruction: string;
+  image_ids_json: string;
+  cover_image_id: string | null;
+  created_recipe_id: string | null;
+  result_note: string;
+  created_at: number;
+  updated_at: number;
+}
+
+function mapPhotoInboxRow(row: PhotoInboxRow): PhotoInboxItem {
+  const validStatuses: PhotoInboxStatus[] = ['pending', 'processing', 'done', 'error'];
+  const status = validStatuses.includes(row.status as PhotoInboxStatus)
+    ? (row.status as PhotoInboxStatus)
+    : 'pending';
+  return {
+    id: row.id,
+    status,
+    instruction: row.instruction || '',
+    imageIds: safeJsonArray<string>(row.image_ids_json),
+    coverImageId: row.cover_image_id ?? null,
+    createdRecipeId: row.created_recipe_id ?? null,
+    resultNote: row.result_note || '',
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function countPendingPhotoInbox(db: D1Database): Promise<number> {
+  const row = await db
+    .prepare(`SELECT COUNT(*) AS cnt FROM photo_inbox WHERE status IN ('pending', 'processing')`)
+    .first<{ cnt: number }>();
+  return Number(row?.cnt ?? 0);
+}
+
+export async function listPhotoInbox(db: D1Database): Promise<PhotoInboxItem[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM photo_inbox
+       ORDER BY
+         CASE status WHEN 'pending' THEN 0 WHEN 'processing' THEN 1 WHEN 'error' THEN 2 ELSE 3 END ASC,
+         created_at DESC
+       LIMIT 60`
+    )
+    .all<PhotoInboxRow>();
+  return (results || []).map(mapPhotoInboxRow);
+}
+
+export async function createPhotoInboxItem(
+  db: D1Database,
+  payload: CreatePhotoInboxPayload
+): Promise<PhotoInboxItem> {
+  const rawImages = Array.isArray(payload.images) ? payload.images.filter(Boolean) : [];
+  if (rawImages.length === 0) {
+    throw new Error('Bitte wähle mindestens ein Rezeptfoto aus.');
+  }
+  if (rawImages.length > 5) {
+    throw new Error('Maximal 5 Fotos pro Rezept-Upload erlaubt.');
+  }
+
+  const savedIds: string[] = [];
+  for (const dataUrl of rawImages) {
+    const imgId = await saveImageDataUrl(db, dataUrl);
+    savedIds.push(imgId);
+  }
+
+  const coverIndex =
+    typeof payload.coverIndex === 'number' &&
+    payload.coverIndex >= 0 &&
+    payload.coverIndex < savedIds.length
+      ? payload.coverIndex
+      : null;
+  const coverImageId = coverIndex !== null ? savedIds[coverIndex] : null;
+  const instruction = String(payload.instruction || '').trim().slice(0, 500);
+  const id = `inbox-${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+  const now = Date.now();
+
+  await db
+    .prepare(
+      `INSERT INTO photo_inbox (
+        id, status, instruction, image_ids_json, cover_image_id,
+        created_recipe_id, result_note, created_at, updated_at
+      ) VALUES (?, 'pending', ?, ?, ?, NULL, '', ?, ?)`
+    )
+    .bind(id, instruction, JSON.stringify(savedIds), coverImageId, now, now)
+    .run();
+
+  const row = await db
+    .prepare('SELECT * FROM photo_inbox WHERE id = ?')
+    .bind(id)
+    .first<PhotoInboxRow>();
+  if (!row) throw new Error('Upload konnte nicht gespeichert werden.');
+  return mapPhotoInboxRow(row);
+}
+
+export async function updatePhotoInboxInstruction(
+  db: D1Database,
+  id: string,
+  instruction: string
+): Promise<PhotoInboxItem | null> {
+  const existing = await db
+    .prepare('SELECT * FROM photo_inbox WHERE id = ?')
+    .bind(id)
+    .first<PhotoInboxRow>();
+  if (!existing) return null;
+
+  const cleaned = String(instruction || '').trim().slice(0, 500);
+  await db
+    .prepare('UPDATE photo_inbox SET instruction = ?, updated_at = ? WHERE id = ?')
+    .bind(cleaned, Date.now(), id)
+    .run();
+
+  const updated = await db
+    .prepare('SELECT * FROM photo_inbox WHERE id = ?')
+    .bind(id)
+    .first<PhotoInboxRow>();
+  return updated ? mapPhotoInboxRow(updated) : null;
+}
+
+export async function deletePhotoInboxItem(db: D1Database, id: string): Promise<boolean> {
+  const existing = await db
+    .prepare('SELECT * FROM photo_inbox WHERE id = ?')
+    .bind(id)
+    .first<PhotoInboxRow>();
+  if (!existing) return false;
+
+  const imageIds = safeJsonArray<string>(existing.image_ids_json);
+  await db.prepare('DELETE FROM photo_inbox WHERE id = ?').bind(id).run();
+  for (const imgId of imageIds) {
+    await deleteImageIfOrphaned(db, imgId);
+  }
   return true;
 }
