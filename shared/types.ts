@@ -40,6 +40,7 @@ export interface RecipeSummary {
   prepMinutes: number | null;
   totalMinutes: number | null;
   coverImageId: string | null;
+  needsReview: boolean;
   createdAt: number;
   updatedAt: number;
 }
@@ -82,7 +83,7 @@ export interface AuthState {
   pendingInboxCount: number;
 }
 
-export type PhotoInboxStatus = 'pending' | 'processing' | 'done' | 'error';
+export type PhotoInboxStatus = 'pending' | 'processing' | 'needs_review' | 'done' | 'error';
 
 export interface PhotoInboxItem {
   id: string;

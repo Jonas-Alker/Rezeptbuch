@@ -54,6 +54,7 @@ export async function ensureDatabaseReady(db: D1Database): Promise<void> {
         nutrition_text TEXT NOT NULL DEFAULT '',
         nutrition_image_id TEXT,
         source_url TEXT NOT NULL DEFAULT '',
+        needs_review INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
       )
@@ -76,6 +77,12 @@ export async function ensureDatabaseReady(db: D1Database): Promise<void> {
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_recipes_difficulty ON recipes(difficulty)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_photo_inbox_status_created ON photo_inbox(status, created_at DESC)`),
   ]);
+  // Ensure needs_review column exists on older DBs
+  try {
+    await db.prepare('ALTER TABLE recipes ADD COLUMN needs_review INTEGER NOT NULL DEFAULT 0').run();
+  } catch {
+    // Column already exists
+  }
   schemaInitialized = true;
 }
 
@@ -162,6 +169,7 @@ interface RecipeRow {
   nutrition_text?: string;
   nutrition_image_id?: string | null;
   source_url?: string;
+  needs_review?: number | null;
   created_at: number;
   updated_at: number;
 }
@@ -179,6 +187,7 @@ function mapSummary(row: RecipeRow): RecipeSummary {
     prepMinutes: row.prep_minutes,
     totalMinutes: row.total_minutes,
     coverImageId: row.cover_image_id,
+    needsReview: Boolean(row.needs_review),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -201,7 +210,7 @@ export async function listRecipes(db: D1Database): Promise<RecipeSummary[]> {
     .prepare(
       `SELECT id, title, categories_json, dietary_json, servings, servings_unit,
               difficulty, method, prep_minutes, total_minutes, cover_image_id,
-              created_at, updated_at
+              needs_review, created_at, updated_at
        FROM recipes
        ORDER BY title COLLATE NOCASE ASC`
     )
@@ -303,7 +312,8 @@ function sanitizePositiveNumber(val: number | null | undefined): number | null {
 
 export async function createRecipe(
   db: D1Database,
-  payload: RecipePayload
+  payload: RecipePayload,
+  options?: { needsReview?: boolean }
 ): Promise<RecipeDetail> {
   const title = String(payload.title || '').trim();
   if (!title) throw new Error('Bitte gib einen Rezepttitel an.');
@@ -320,14 +330,15 @@ export async function createRecipe(
   }
 
   const now = Date.now();
+  const needsReview = options?.needsReview ? 1 : 0;
   await db
     .prepare(
       `INSERT INTO recipes (
         id, title, categories_json, dietary_json, servings, servings_unit,
         difficulty, method, prep_minutes, total_minutes, cover_image_id,
         ingredients_json, steps_json, notes, nutrition_text, nutrition_image_id,
-        source_url, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        source_url, needs_review, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -347,6 +358,7 @@ export async function createRecipe(
       String(payload.nutritionText || '').trim(),
       nutritionImageId,
       String(payload.sourceUrl || '').trim(),
+      needsReview,
       now,
       now
     )
@@ -397,6 +409,7 @@ export async function updateRecipe(
         nutrition_text = ?,
         nutrition_image_id = ?,
         source_url = ?,
+        needs_review = 0,
         updated_at = ?
       WHERE id = ?`
     )
@@ -454,7 +467,7 @@ interface PhotoInboxRow {
 }
 
 function mapPhotoInboxRow(row: PhotoInboxRow): PhotoInboxItem {
-  const validStatuses: PhotoInboxStatus[] = ['pending', 'processing', 'done', 'error'];
+  const validStatuses: PhotoInboxStatus[] = ['pending', 'processing', 'needs_review', 'done', 'error'];
   const status = validStatuses.includes(row.status as PhotoInboxStatus)
     ? (row.status as PhotoInboxStatus)
     : 'pending';
@@ -473,7 +486,7 @@ function mapPhotoInboxRow(row: PhotoInboxRow): PhotoInboxItem {
 
 export async function countPendingPhotoInbox(db: D1Database): Promise<number> {
   const row = await db
-    .prepare(`SELECT COUNT(*) AS cnt FROM photo_inbox WHERE status IN ('pending', 'processing')`)
+    .prepare(`SELECT COUNT(*) AS cnt FROM photo_inbox WHERE status IN ('pending', 'processing', 'needs_review')`)
     .first<{ cnt: number }>();
   return Number(row?.cnt ?? 0);
 }
@@ -483,7 +496,7 @@ export async function listPhotoInbox(db: D1Database): Promise<PhotoInboxItem[]> 
     .prepare(
       `SELECT * FROM photo_inbox
        ORDER BY
-         CASE status WHEN 'pending' THEN 0 WHEN 'processing' THEN 1 WHEN 'error' THEN 2 ELSE 3 END ASC,
+         CASE status WHEN 'pending' THEN 0 WHEN 'processing' THEN 1 WHEN 'needs_review' THEN 2 WHEN 'error' THEN 3 ELSE 4 END ASC,
          created_at DESC
        LIMIT 60`
     )

@@ -20,6 +20,7 @@ import {
   deletePhotoInboxApi,
   fetchPhotoInbox,
   imageUrl,
+  triggerInboxFallbackApi,
   updatePhotoInboxInstructionApi,
 } from '../lib/api';
 
@@ -74,6 +75,7 @@ export function PhotoInboxModal({
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
+  const [runningFallbackId, setRunningFallbackId] = useState<string | null>(null);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
 
   const loadInbox = useCallback(async () => {
@@ -192,7 +194,25 @@ export function PhotoInboxModal({
     }
   };
 
-  const pendingCount = items.filter((x) => x.status === 'pending' || x.status === 'processing').length;
+  const handleFallbackNow = async (id: string) => {
+    setError(null);
+    setSuccessMsg(null);
+    setRunningFallbackId(id);
+    try {
+      const res = await triggerInboxFallbackApi(id);
+      setSuccessMsg(`Vorläufig als „${res.title}“ angelegt (markiert als „Noch zu überprüfen“).`);
+      await loadInbox();
+      await onInboxChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Cloudflare-KI-Extraktion fehlgeschlagen.');
+    } finally {
+      setRunningFallbackId(null);
+    }
+  };
+
+  const pendingCount = items.filter(
+    (x) => x.status === 'pending' || x.status === 'processing' || x.status === 'needs_review'
+  ).length;
 
   return (
     <div
@@ -407,13 +427,18 @@ export function PhotoInboxModal({
 
           {/* Inbox Queue List */}
           <div>
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-base font-semibold">
-                Warteschlange &amp; Verlauf
-              </h3>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-semibold">
+                  Warteschlange &amp; Verlauf
+                </h3>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Antigravity prüft stündlich · nach 5 Tagen übernimmt automatisch die Cloudflare-KI als Entwurf.
+                </p>
+              </div>
               {pendingCount > 0 && (
                 <span className="rounded-full bg-[var(--amber)]/15 px-2.5 py-0.5 text-xs font-semibold text-[var(--amber)]">
-                  {pendingCount} wartend
+                  {pendingCount} offen
                 </span>
               )}
             </div>
@@ -447,6 +472,12 @@ export function PhotoInboxModal({
                             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
                               <Loader2 className="h-3 w-3 animate-spin" />
                               Wird ausgelesen
+                            </span>
+                          )}
+                          {item.status === 'needs_review' && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                              <Sparkles className="h-3 w-3" />
+                              Noch zu prüfen (KI-Entwurf)
                             </span>
                           )}
                           {item.status === 'done' && (
@@ -553,19 +584,37 @@ export function PhotoInboxModal({
                         <p className="text-xs text-[var(--text-muted)]">{item.resultNote}</p>
                       )}
 
-                      {item.createdRecipeId && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onClose();
-                            onOpenRecipe(item.createdRecipeId!);
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--sage)]/15 hover:bg-[var(--sage)]/25 px-3 py-1.5 text-xs font-semibold text-[var(--sage)] transition"
-                        >
-                          Fertiges Rezept öffnen
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
-                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {item.createdRecipeId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              onOpenRecipe(item.createdRecipeId!);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--sage)]/15 hover:bg-[var(--sage)]/25 px-3 py-1.5 text-xs font-semibold text-[var(--sage)] transition"
+                          >
+                            {item.status === 'needs_review' ? 'KI-Entwurf öffnen' : 'Fertiges Rezept öffnen'}
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+
+                        {item.status === 'pending' && (
+                          <button
+                            type="button"
+                            disabled={runningFallbackId === item.id}
+                            onClick={() => handleFallbackNow(item.id)}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)] hover:text-[var(--accent)] px-3 py-1.5 text-[11px] font-semibold text-[var(--text-muted)] transition disabled:opacity-50"
+                          >
+                            {runningFallbackId === item.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Sparkles className="h-3 w-3" />
+                            )}
+                            {runningFallbackId === item.id ? 'Extrahiere...' : 'Sofort per Cloudflare-KI vorab anlegen'}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   );
                 })}

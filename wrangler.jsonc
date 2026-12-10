@@ -9,6 +9,12 @@
       "enabled": true
     }
   },
+  "triggers": {
+    "crons": ["0 3 * * *"]
+  },
+  "ai": {
+    "binding": "AI"
+  },
   "assets": {
     "directory": "./dist/client",
     "not_found_handling": "single-page-application",

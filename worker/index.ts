@@ -26,9 +26,11 @@ import {
   updateRecipe,
 } from './db';
 import { assertSafeExternalUrl, importRecipeFromUrl } from './urlImport';
+import { processInboxItemWithWorkersAi, runOverduePhotoInboxFallback } from './aiFallback';
 
 interface Env {
   DB: D1Database;
+  AI?: Ai;
   ADMIN_PIN?: string;
 }
 
@@ -264,6 +266,29 @@ app.delete('/api/inbox/:id', async (c) => {
   return c.json({ ok: true });
 });
 
+app.post('/api/inbox/:id/fallback-now', async (c) => {
+  if (!(await isAuthenticatedAdmin(c))) {
+    return c.json({ error: 'Bitte zuerst mit der Bearbeitungs-PIN anmelden.' }, 401);
+  }
+  if (!c.env.AI) {
+    return c.json({ error: 'Cloudflare Workers AI ist nicht gebunden.' }, 500);
+  }
+  try {
+    const res = await processInboxItemWithWorkersAi(
+      c.env.DB,
+      c.env.AI,
+      c.req.param('id'),
+      'Vorab per Cloudflare KI extrahiert – wartet auf Überprüfung durch Antigravity.'
+    );
+    return c.json({ ok: true, ...res });
+  } catch (err) {
+    return c.json(
+      { error: err instanceof Error ? err.message : 'Cloudflare-KI-Extraktion fehlgeschlagen.' },
+      500
+    );
+  }
+});
+
 app.post('/api/import-url', async (c) => {
   if (!(await isAuthenticatedAdmin(c))) {
     return c.json({ error: 'Bitte zuerst mit der Bearbeitungs-PIN anmelden.' }, 401);
@@ -317,5 +342,10 @@ app.get('/api/proxy-image', async (c) => {
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext) {
     return app.fetch(request, env, ctx);
+  },
+  scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(
+      ensureDatabaseReady(env.DB).then(() => runOverduePhotoInboxFallback(env.DB, env.AI))
+    );
   },
 };

@@ -136,6 +136,14 @@ export function deletePhotoInboxApi(id: string): Promise<{ ok: boolean }> {
   });
 }
 
+export function triggerInboxFallbackApi(
+  id: string
+): Promise<{ ok: boolean; recipeId: string; title: string }> {
+  return apiFetch(`/api/inbox/${encodeURIComponent(id)}/fallback-now`, {
+    method: 'POST',
+  });
+}
+
 export function imageUrl(id: string | null | undefined): string | null {
   if (!id) return null;
   return `/api/images/${encodeURIComponent(id)}`;

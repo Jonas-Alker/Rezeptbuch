@@ -15,6 +15,7 @@ import {
   Plus,
   RotateCcw,
   Share2,
+  Sparkles,
   Timer,
   Trash2,
   Users,
@@ -216,6 +217,19 @@ export function RecipeDetailView({
           )}
         </div>
       </div>
+
+      {/* Provisional Cloudflare AI Review Notice */}
+      {recipe.needsReview && (
+        <div className="mb-4 flex items-start gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/12 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+          <Sparkles className="mt-0.5 h-4.5 w-4.5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div>
+            <p className="font-semibold">Noch zu überprüfen (Cloudflare KI-Entwurf)</p>
+            <p className="text-xs opacity-90 mt-0.5">
+              Dieses Rezept wurde vorläufig per Cloudflare-KI aus deinen Fotos erstellt und wird automatisch von Antigravity gegen die Originalfotos geprüft, sobald dein PC wieder erreichbar ist.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Hero Cover + Title Card */}
       <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">

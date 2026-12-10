@@ -4,4 +4,5 @@ dist
 .dev.vars
 *.tsbuildinfo
 .DS_Store
+.inbox-tmp
 data/notion-images-raw

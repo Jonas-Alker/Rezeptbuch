@@ -603,6 +603,13 @@ export function RecipeGrid({
                     </div>
                   )}
 
+                  {/* Needs Review badge top-left when provisionally created by Cloudflare AI fallback */}
+                  {r.needsReview && (
+                    <span className="absolute left-2 top-2 rounded-full bg-amber-500/90 backdrop-blur-md px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
+                      Noch prüfen
+                    </span>
+                  )}
+
                   {/* Subtle Heart Favorite Toggle */}
                   <button
                     type="button"

@@ -457,7 +457,9 @@ export default function App() {
         <PhotoInboxModal
           onClose={() => setPhotoInboxOpen(false)}
           onOpenRecipe={navigateToRecipe}
-          onInboxChanged={refreshAuth}
+          onInboxChanged={async () => {
+            await Promise.all([refreshAuth(), refreshRecipes()]);
+          }}
         />
       )}
 
