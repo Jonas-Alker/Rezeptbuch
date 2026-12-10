@@ -1,8 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2).filter(Boolean);
-const outDir = 'L:/Code Projekte/Anitgravity/Rezeptbuch/.inbox-tmp';
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const outDir = path.resolve(scriptDir, '..', '.inbox-tmp');
 
 if (args.includes('--clean')) {
   await fs.rm(outDir, { recursive: true, force: true });
