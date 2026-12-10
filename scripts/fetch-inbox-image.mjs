@@ -1,13 +1,21 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-const imageIds = process.argv.slice(2).filter(Boolean);
+const args = process.argv.slice(2).filter(Boolean);
+const outDir = 'L:/Code Projekte/Anitgravity/Rezeptbuch/.inbox-tmp';
+
+if (args.includes('--clean')) {
+  await fs.rm(outDir, { recursive: true, force: true });
+  console.log('Cleaned', outDir);
+  process.exit(0);
+}
+
+const imageIds = args;
 if (imageIds.length === 0) {
-  console.error('Usage: node scripts/fetch-inbox-image.mjs <imageId> [imageId2 ...]');
+  console.error('Usage: node scripts/fetch-inbox-image.mjs <imageId> [imageId2 ...] | --clean');
   process.exit(1);
 }
 
-const outDir = 'L:/Code Projekte/Anitgravity/Rezeptbuch/.inbox-tmp';
 await fs.mkdir(outDir, { recursive: true });
 
 for (const id of imageIds) {
