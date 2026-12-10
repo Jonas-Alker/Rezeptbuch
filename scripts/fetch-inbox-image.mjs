@@ -12,9 +12,39 @@ if (args.includes('--clean')) {
   process.exit(0);
 }
 
+if (args.includes('--archive-chat')) {
+  const idx = args.indexOf('--archive-chat');
+  const targetId = args[idx + 1] && !args[idx + 1].startsWith('--')
+    ? args[idx + 1]
+    : process.env.ANTIGRAVITY_CONVERSATION_ID;
+  const addr = process.env.ANTIGRAVITY_LS_ADDRESS;
+  const csrf = process.env.ANTIGRAVITY_CSRF_TOKEN;
+  if (!targetId || !addr || !csrf) {
+    console.error('Missing ANTIGRAVITY_CONVERSATION_ID, ANTIGRAVITY_LS_ADDRESS, or ANTIGRAVITY_CSRF_TOKEN');
+    process.exit(1);
+  }
+  const res = await fetch(`http://${addr}/product.v1.ConversationService/UpdateConversation`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Connect-Protocol-Version': '1',
+      'x-antigravity-csrf-token': csrf,
+    },
+    body: JSON.stringify({
+      conversationId: targetId,
+      annotations: { archived: true },
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`UpdateConversation failed: HTTP ${res.status} ${await res.text()}`);
+  }
+  console.log('Archived conversation', targetId);
+  process.exit(0);
+}
+
 const imageIds = args;
 if (imageIds.length === 0) {
-  console.error('Usage: node scripts/fetch-inbox-image.mjs <imageId> [imageId2 ...] | --clean');
+  console.error('Usage: node scripts/fetch-inbox-image.mjs <imageId> [imageId2 ...] | --clean | --archive-chat [conversationId]');
   process.exit(1);
 }
 
